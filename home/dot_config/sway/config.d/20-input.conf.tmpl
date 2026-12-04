@@ -5,6 +5,9 @@ input type:keyboard {
     xkb_layout us
     repeat_delay 300
     repeat_rate 40
+{{- if not .isLaptop }}
+    xkb_numlock enabled
+{{- end }}
 }
 {{- if .isLaptop }}
 
