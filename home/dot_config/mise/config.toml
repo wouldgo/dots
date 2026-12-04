@@ -67,6 +67,7 @@ scroll = "latest"
 guitar = "latest"
 sops = "latest"
 age = "latest"
+herdr = "latest"
 
 [tool_alias]
 gopls = "go:golang.org/x/tools/gopls"
