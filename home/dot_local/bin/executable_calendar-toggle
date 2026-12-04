@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# GNOME Calendar from the waybar clock: a click opens it, a second click or
+# another window taking focus closes it.
+# No jq: waybar runs on-click without the mise tools in PATH.
+set -euo pipefail
+
+app='org.gnome.Calendar'
+close() { swaymsg "[app_id=\"$app\"] kill" >/dev/null; }
+
+if swaymsg -t get_tree | grep -q "\"app_id\": \"$app\""; then
+    close
+    exit 0
+fi
+
+# Subscribe before starting the app, so its first events are not missed
+exec 3< <(swaymsg -r -m -t subscribe '["window"]')
+gnome-calendar &
+
+while read -r ev <&3; do
+    if [[ $ev == *"\"app_id\": \"$app\""* ]]; then
+        [[ $ev == *'"change": "close"'* ]] && break
+    elif [[ $ev == *'"change": "focus"'* ]]; then
+        close
+        break
+    fi
+done
