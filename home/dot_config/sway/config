@@ -8,7 +8,7 @@
 set $mod Mod4
 
 set $term alacritty
-set $font UbuntuMono Nerd Font 12
+set $font UbuntuMono Nerd Font 20
 
 # Gruvbox dark palette, the same used by alacritty, tmux and waybar
 set $bg0    #282828

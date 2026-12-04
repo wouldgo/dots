@@ -1,7 +1,7 @@
 # mako notifications, `man 5 mako`. Gruvbox dark, top right.
 
 anchor=top-right
-font=UbuntuMono Nerd Font 12
+font=UbuntuMono Nerd Font 14
 background-color=#3c3836
 text-color=#ebdbb2
 border-color=#fabd2f

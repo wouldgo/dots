@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # Gruvbox, same colors as the launcher ($menu in ~/.config/sway/config)
-wmenu_opts=(-f "UbuntuMono Nerd Font 12" -N 282828 -n ebdbb2 -M fabd2f -m 282828 -S 504945 -s fabd2f)
+wmenu_opts=(-f "UbuntuMono Nerd Font 20" -N 282828 -n ebdbb2 -M fabd2f -m 282828 -S 504945 -s fabd2f)
 
 entries="Lock
 Audio
