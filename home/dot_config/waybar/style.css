@@ -63,6 +63,10 @@ tooltip {
     padding: 0 10px;
 }
 
+#custom-settings {
+    padding-right: 20px;
+}
+
 #pulseaudio.muted,
 #network.disconnected,
 #custom-wireguard.disconnected {
