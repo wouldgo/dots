@@ -3,6 +3,7 @@
 {{- $gaming := promptBoolOnce . "gaming" "Install gaming apps (Steam, Sunshine, GE-Proton)?" false -}}
 {{- $sway := promptBoolOnce . "sway" "Install the sway desktop and its configs (not where only GNOME is allowed)?" true -}}
 {{- $greetd := promptBoolOnce . "greetd" "Log in with greetd and tuigreet instead of GDM?" false -}}
+{{- $wiredInterface := promptStringOnce . "wiredInterface" "Wired interface for the waybar network module (e.g. enp0s31f6, empty for none)?" "" -}}
 {{- $sshServer := promptBoolOnce . "sshServer" "Accept SSH logins with a key (remote apps with waypipe)?" false -}}
 # The repo lives in ~/git/dots (README): keep pointing there after `chezmoi init --source`
 sourceDir = {{ .chezmoi.workingTree | quote }}
@@ -14,3 +15,4 @@ gaming = {{ $gaming }}
 sway = {{ $sway }}
 greetd = {{ $greetd }}
 sshServer = {{ $sshServer }}
+wiredInterface = {{ $wiredInterface | quote }}

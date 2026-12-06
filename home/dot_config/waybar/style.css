@@ -69,6 +69,7 @@ tooltip {
 
 #pulseaudio.muted,
 #network.disconnected,
+#network.usb.linked,
 #custom-wireguard.disconnected {
     color: @gray;
 }

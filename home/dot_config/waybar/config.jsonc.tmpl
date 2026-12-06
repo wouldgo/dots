@@ -1,5 +1,6 @@
 // waybar config, JSON with comments. Docs: `man 5 waybar` and one man page
 // per module, e.g. `man 5 waybar-pulseaudio`.
+{{ $wired := get . "wiredInterface" -}}
 {
     "layer": "top",
     "position": "top",
@@ -10,7 +11,13 @@
     "modules-right": [
         "tray",
         "pulseaudio",
-        "network",
+{{- if $wired }}
+        "network#wired",
+{{- end }}
+{{- if .isLaptop }}
+        "network#wifi",
+{{- end }}
+        "network#usb",
         "custom/wireguard",
         "cpu",
         "memory",
@@ -48,10 +55,32 @@
         "scroll-step": 5
     },
 
-    "network": {
-        "format-wifi": "󰖩 {essid}",
+    // One module per link, each pinned to its interfaces, so the bar says
+    // where the traffic goes instead of following the default route
+{{- if $wired }}
+    "network#wired": {
+        "interface": {{ $wired | quote }},
         "format-ethernet": "󰈀 {ipaddr}",
+        "format-disconnected": "{{ if not .isLaptop }}󰖪 offline{{ end }}",
+        "tooltip-format": "{ifname} {ipaddr}/{cidr} via {gwaddr}",
+        "on-click": "nm-connection-editor"
+    },
+{{- end }}
+{{- if .isLaptop }}
+    "network#wifi": {
+        "interface": "wl*",
+        "format-wifi": "󰖩 {essid}",
         "format-disconnected": "󰖪 offline",
+        "tooltip-format": "{ifname} {ipaddr}/{cidr} via {gwaddr}",
+        "on-click": "nm-connection-editor"
+    },
+{{- end }}
+
+    // Android USB tethering, hidden when the phone is not tethering
+    "network#usb": {
+        "interface": "enp*u*",
+        "format-ethernet": "󰕓 {ipaddr}",
+        "format-disconnected": "",
         "tooltip-format": "{ifname} {ipaddr}/{cidr} via {gwaddr}",
         "on-click": "nm-connection-editor"
     },
