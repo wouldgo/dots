@@ -2,7 +2,7 @@
 # Gruvbox dark ring on a plain background.
 
 color=282828
-font=UbuntuMono Nerd Font
+font=JetBrainsMono Nerd Font Mono
 indicator-radius=80
 indicator-thickness=8
 show-failed-attempts
