@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Wallpaper per sway workspace. Workspaces 1-4 each have a landscape and a
+# function in ~/.local/share/wallpapers: one of the two is picked at random
+# at start and kept for the session, so a workspace stays recognizable.
+# Other workspaces get the plain background. Started once from
+# ~/.config/sway/config.d/90-autostart.conf.
+set -euo pipefail
+
+wallpapers=~/.local/share/wallpapers
+# Same color as "output * bg" in ~/.config/sway/config.d/10-look.conf
+plain="#282828"
+
+declare -A picked
+for number in 1 2 3 4; do
+    if (( RANDOM % 2 )); then kind=landscape; else kind=function; fi
+    picked[$number]="$wallpapers/$number-$kind.jpg"
+done
+
+# Last wallpaper set per output: sway sends a few events for one switch,
+# swaybg restarts only when the picture really changes
+declare -A shown
+
+show() {
+    local output=$1
+    local workspace=$2
+    local args=("$plain" solid_color)
+    if [ -n "${picked[$workspace]:-}" ]; then
+        args=("${picked[$workspace]}" fill)
+    fi
+    if [ "${shown[$output]:-}" = "${args[0]}" ]; then
+        return
+    fi
+    shown[$output]=${args[0]}
+    swaymsg -q output "$output" bg "${args[@]}" || echo "wallpaper-ws: no bg on $output" >&2
+}
+
+# The workspace on each output, from the plain text form of get_outputs:
+#   Output DP-3 'Dell Inc. ...' (focused)
+#     Workspace: 1
+show_all() {
+    local key value output=""
+    while read -r key value _; do
+        case $key in
+            Output) output=$value ;;
+            Workspace:) show "$output" "$value" ;;
+        esac
+    done < <(swaymsg -p -t get_outputs)
+}
+
+show_all
+
+# Every workspace event is only a signal to look again. A reload applies
+# "output * bg" from the config again: forget what was shown, so it goes back
+while read -r event; do
+    if [[ $event == '{ "change": "reload"'* ]]; then
+        shown=()
+    fi
+    show_all
+done < <(swaymsg -r -t subscribe -m '["workspace"]')
