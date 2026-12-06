@@ -63,6 +63,18 @@ tooltip {
     padding: 0 10px;
 }
 
+/* The media note and buttons read as one group */
+#custom-media-icon,
+#custom-media-prev,
+#custom-media-toggle,
+#custom-media-next {
+    padding: 0 6px;
+}
+
+#custom-media-toggle.paused {
+    color: @gray;
+}
+
 #custom-settings {
     padding-right: 20px;
 }
@@ -83,6 +95,7 @@ tooltip {
 }
 
 #custom-wireguard.connected,
+#custom-media-icon,
 #custom-settings {
     color: @yellow;
 }

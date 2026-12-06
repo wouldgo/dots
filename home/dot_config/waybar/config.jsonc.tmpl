@@ -7,7 +7,13 @@
     "spacing": 0,
 
     "modules-left": ["sway/workspaces", "sway/mode"],
-    "modules-center": ["clock"],
+    "modules-center": [
+        "clock",
+        "custom/media-icon",
+        "custom/media-prev",
+        "custom/media-toggle",
+        "custom/media-next"
+    ],
     "modules-right": [
         "tray",
         "pulseaudio",
@@ -40,6 +46,29 @@
         "format": "{:%a %d %b  %H:%M}",
         "tooltip": false,
         "on-click": "~/.local/bin/calendar-toggle"
+    },
+
+    // Buttons of the MPRIS player playing right now (browser or local
+    // player), hidden without one. Tooltip: player and track. The note on
+    // the left marks the group as audio
+    "custom/media-icon": {
+        "exec": "~/.local/bin/media-ctl icon",
+        "return-type": "json"
+    },
+    "custom/media-prev": {
+        "exec": "~/.local/bin/media-ctl prev",
+        "return-type": "json",
+        "on-click": "playerctl previous"
+    },
+    "custom/media-toggle": {
+        "exec": "~/.local/bin/media-ctl toggle",
+        "return-type": "json",
+        "on-click": "playerctl play-pause"
+    },
+    "custom/media-next": {
+        "exec": "~/.local/bin/media-ctl next",
+        "return-type": "json",
+        "on-click": "playerctl next"
     },
 
     "tray": {

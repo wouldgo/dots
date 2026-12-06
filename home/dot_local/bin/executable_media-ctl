@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# One waybar button of the MPRIS player playing right now, browser streaming
+# or local player alike: `media-ctl icon|prev|toggle|next` (custom/media-*).
+# Prints the icon on every change of the player, nothing without a player, so
+# the buttons hide; the track is in the tooltip. Clicks go to playerctl
+# straight from the waybar config.
+set -euo pipefail
+
+button=${1:?usage: media-ctl icon|prev|toggle|next}
+
+# A browser drops its player for a moment on every track change: hide only
+# when no player comes back within this many seconds
+hide_after=2
+
+# JSON string with pango markup (waybar parses both)
+escape() {
+    local s=$1
+    s=${s//'&'/'&amp;'}
+    s=${s//'<'/'&lt;'}
+    s=${s//'>'/'&gt;'}
+    s=${s//"\\"/"\\\\"}
+    s=${s//'"'/'\"'}
+    printf '%s' "$s"
+}
+
+# Unit separator between fields: never in a title, and unlike a tab "read"
+# keeps empty fields, e.g. a stream with no artist
+sep=$'\x1f'
+hiding=
+track=
+playerctl --follow metadata --format "{{status}}$sep{{playerName}}$sep{{artist}}$sep{{title}}" 2>/dev/null |
+while :; do
+    wait_for=()
+    [ -n "$hiding" ] && wait_for=(-t "$hide_after")
+    if IFS=$sep read -r "${wait_for[@]}" status player artist title; then
+        :
+    elif (( $? > 128 )); then
+        echo '{"text": ""}'
+        hiding=
+        continue
+    else
+        break
+    fi
+    if [ -z "$status" ]; then
+        hiding=1
+        continue
+    fi
+    hiding=
+    # Mid change the title is empty for a moment: keep the last one
+    [ -n "$title" ] && track="${artist:+$artist - }$title"
+    case $button in
+        icon) text="󰝚" ;;
+        prev) text="󰒮" ;;
+        next) text="󰒭" ;;
+        toggle) if [ "$status" = Playing ]; then text="󰏤"; else text="󰐊"; fi ;;
+    esac
+    printf '{"text": "%s", "tooltip": "%s", "class": "%s"}\n' \
+        "$text" "$(escape "$player: $track")" "${status,,}"
+done
