@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the wallpapers in home/dot_local/share/wallpapers: for workspaces
-# 1-4 a landscape and a function each.
+# 1-4 a landscape each.
 # Needs go, curl and ImageMagick (magick).
 #
 # Landscapes: EOxCloudless 2016 by EOX IT Services GmbH (Contains modified
@@ -45,31 +45,21 @@ jpeg() {
     magick "$1" -quality 90 "$2"
 }
 
-fetch rovereto 45.8906 11.0400 25
-fetch ziano    46.2856 11.5650 25
-fetch elba     42.7800 10.2500 45
+fetch rovereto  45.8906 11.0400 25
 fetch follonica 42.9264 10.7614 30
+fetch elba      42.7800 10.2500 45
+fetch ziano     46.2856 11.5650 25
 
 bin="$cache/wallpapers"
 
 "$bin" recolor "$cache/rovereto.jpg"  "$cache/1-landscape.png" 0.7
-"$bin" recolor "$cache/ziano.jpg"     "$cache/2-landscape.png" 0.7
+"$bin" recolor "$cache/follonica.jpg" "$cache/2-landscape.png" 0.7
 "$bin" recolor "$cache/elba.jpg"      "$cache/3-landscape.png" 0.7
-"$bin" recolor "$cache/follonica.jpg" "$cache/4-landscape.png" 0.7
-
-"$bin" function mandelbrot   red,orange_b,yellow_b "$cache/1-function.png"
-"$bin" function clifford     purple,red_b,orange_b "$cache/2-function.png"
-"$bin" function lorenz       blue,aqua_b,fg0       "$cache/3-function.png"
-"$bin" function harmonograph aqua,blue_b,purple_b  "$cache/4-function.png"
+"$bin" recolor "$cache/ziano.jpg"     "$cache/4-landscape.png" 0.7
 
 jpeg "$cache/1-landscape.png" "$out/1-landscape.jpg"
 jpeg "$cache/2-landscape.png" "$out/2-landscape.jpg"
 jpeg "$cache/3-landscape.png" "$out/3-landscape.jpg"
 jpeg "$cache/4-landscape.png" "$out/4-landscape.jpg"
-
-jpeg "$cache/1-function.png" "$out/1-function.jpg"
-jpeg "$cache/2-function.png" "$out/2-function.jpg"
-jpeg "$cache/3-function.png" "$out/3-function.jpg"
-jpeg "$cache/4-function.png" "$out/4-function.jpg"
 
 echo "fatto: $out"

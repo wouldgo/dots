@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Wallpaper per sway workspace. Workspaces 1-4 each have a landscape and a
-# function in ~/.local/share/wallpapers: one of the two is picked at random
-# at start and kept for the session, so a workspace stays recognizable.
+# Wallpaper per sway workspace. Workspaces 1-4 each have a landscape in
+# ~/.local/share/wallpapers, so a workspace stays recognizable.
 # Other workspaces get the plain background. Started once from
 # ~/.config/sway/config.d/90-autostart.conf.
 set -euo pipefail
@@ -12,8 +11,7 @@ plain="#282828"
 
 declare -A picked
 for number in 1 2 3 4; do
-    if (( RANDOM % 2 )); then kind=landscape; else kind=function; fi
-    picked[$number]="$wallpapers/$number-$kind.jpg"
+    picked[$number]="$wallpapers/$number-landscape.jpg"
 done
 
 # Last wallpaper set per output: sway sends a few events for one switch,

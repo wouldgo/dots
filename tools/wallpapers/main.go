@@ -1,9 +1,6 @@
-// Wallpaper pictures in the gruvbox dark palette, 2560x1440 PNG; build.sh
-// saves them as JPEG. Standard library only.
+// Wallpaper pictures in the gruvbox dark palette, PNG; build.sh saves them
+// as JPEG. Standard library only.
 //
-//	wallpapers function <name> <ramp> <out.png>
-//	    name: mandelbrot, clifford, lorenz, harmonograph
-//	    ramp: three palette colors, faintest to brightest, e.g. red,orange_b,yellow_b
 //	wallpapers recolor <in.jpg> <out.png> <strength>
 //	    strength: 0..1, how much gruvbox over the original colors
 package main
@@ -15,20 +12,7 @@ import (
 	"log"
 	"os"
 	"strconv"
-	"strings"
 )
-
-const (
-	W = 2560
-	H = 1440
-)
-
-var functions = map[string]func() field{
-	"mandelbrot":   mandelbrot,
-	"clifford":     clifford,
-	"lorenz":       lorenz,
-	"harmonograph": harmonograph,
-}
 
 func main() {
 	log.SetFlags(0)
@@ -36,19 +20,6 @@ func main() {
 		usage()
 	}
 	switch os.Args[1] {
-	case "function":
-		if len(os.Args) != 5 {
-			usage()
-		}
-		function, ok := functions[os.Args[2]]
-		if !ok {
-			log.Fatalf("unknown function %q", os.Args[2])
-		}
-		ramp := strings.Split(os.Args[3], ",")
-		if len(ramp) != 3 {
-			log.Fatalf("ramp needs three colors, got %q", os.Args[3])
-		}
-		save(os.Args[4], colorize(function(), ramp))
 	case "recolor":
 		if len(os.Args) != 5 {
 			usage()
@@ -64,8 +35,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wallpapers function <name> <ramp> <out.png>")
-	fmt.Fprintln(os.Stderr, "       wallpapers recolor <in.jpg> <out.png> <strength>")
+	fmt.Fprintln(os.Stderr, "usage: wallpapers recolor <in.jpg> <out.png> <strength>")
 	os.Exit(2)
 }
 
