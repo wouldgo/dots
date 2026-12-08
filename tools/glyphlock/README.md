@@ -11,6 +11,10 @@ make install                  # ~/.local/bin/glyphlock
 glyphlock -f -figure random   # as swaylock -f, for swayidle
 ```
 
+`chezmoi apply` runs `make install` on sway machines, again whenever a
+commit changes this directory. Sway locks through `~/.local/bin/sway-lock`,
+which falls back to swaylock while glyphlock is missing.
+
 | Flag | Default | |
 |---|---|---|
 | `-figure` | `random` | `cube`, `pyramid`, `d12`, or `random` (a new one at each lock) |

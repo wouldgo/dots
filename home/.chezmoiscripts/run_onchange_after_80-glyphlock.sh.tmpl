@@ -1,0 +1,10 @@
+{{ if .sway -}}
+#!/usr/bin/env bash
+# sources: {{ output "git" "-C" .chezmoi.workingTree "rev-parse" "HEAD:tools/glyphlock" | trim }}
+# The tree hash of the committed sources: a new commit there builds again.
+# A failed build fails the apply and is retried by the next one; meanwhile
+# sway-lock locks with swaylock.
+set -euo pipefail
+
+"${HOME}/.local/bin/mise" exec -- make -C {{ joinPath .chezmoi.workingTree "tools/glyphlock" | quote }} install
+{{ end -}}
