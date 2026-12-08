@@ -12,11 +12,11 @@ waybar_signal=9
 active() { systemctl --user is-active --quiet "$unit"; }
 
 if [ "${1:-}" = status ]; then
-    # nf-md-coffee in UTF-8 bytes: waybar may have LANG=C
+    # nf-md-coffee and nf-md-coffee_outline in UTF-8 bytes: waybar may have LANG=C
     if active; then
         printf '{"text":"%s","tooltip":"Always on: no lock, screens off or suspend ($mod+i)","class":"on"}\n' $'\xf3\xb0\x85\xb6'
     else
-        printf '{"text":""}\n'
+        printf '{"text":"%s","tooltip":"Lock, screens off and suspend when idle ($mod+i)","class":"off"}\n' $'\xf3\xb0\x9b\x8a'
     fi
     exit 0
 fi

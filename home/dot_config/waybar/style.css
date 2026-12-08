@@ -83,7 +83,8 @@ tooltip {
 #pulseaudio.muted,
 #network.disconnected,
 #network.usb.linked,
-#custom-wireguard.disconnected {
+#custom-wireguard.disconnected,
+#custom-stay-awake.off {
     color: @gray;
 }
 

@@ -25,7 +25,6 @@
 {{- end }}
         "network#usb",
         "custom/wireguard",
-        "custom/stay-awake",
         "cpu",
         "memory",
         "disk",
@@ -33,6 +32,7 @@
         "backlight",
         "battery",
 {{- end }}
+        "custom/stay-awake",
         "custom/settings"
     ],
 
@@ -125,7 +125,7 @@
         "on-click": "~/.local/bin/wg-menu"
     },
 
-    // Shown only while always on ($mod+i). Click toggles it
+    // Always on ($mod+i): gray when off, yellow when on. Click toggles it
     "custom/stay-awake": {
         "exec": "~/.local/bin/stay-awake status",
         "return-type": "json",
