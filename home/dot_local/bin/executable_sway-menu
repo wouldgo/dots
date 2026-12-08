@@ -21,7 +21,7 @@ Poweroff"
 choice=$(printf '%s\n' "$entries" | wmenu -p "Settings" "${wmenu_opts[@]}") || exit 0
 
 case "$choice" in
-    "Lock")           swaylock -f ;;
+    "Lock")           ~/.local/bin/sway-lock ;;
     "Audio")          pavucontrol & ;;
     "Network")        nm-connection-editor & ;;
     "VPN")            ~/.local/bin/wg-menu & ;;

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The lock screen of sway; returns once locked, as swayidle's before-sleep
+# needs. swaylock takes over where glyphlock is not installed (make -C
+# tools/glyphlock install) or fails before locking. Once glyphlock has
+# locked, a crash leaves the session locked: no fallback is needed then.
+set -uo pipefail
+
+glyphlock=~/.local/bin/glyphlock
+if [ -x "$glyphlock" ] && "$glyphlock" -f; then
+    exit 0
+fi
+exec swaylock -f

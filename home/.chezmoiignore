@@ -11,4 +11,5 @@
 .local/bin/remote-menu
 .local/bin/sway-idle
 .local/bin/stay-awake
+.local/bin/sway-lock
 {{ end -}}
