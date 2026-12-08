@@ -1,0 +1,16 @@
+# glyphlock colors: "#rrggbb" or "0xrrggbb", as in alacritty. A missing key
+# keeps its default, an unknown one is an error. Gruvbox dark.
+
+[colors]
+background = "#282828"
+# edges and corners in front
+edge = "#fabd2f"
+# edges behind, dashed
+back_edge = "#665c54"
+# shading inside the front faces, fading from the edges into the background
+glow = "#d79921"
+# password dots
+text = "#ebdbb2"
+verifying = "#83a598"
+# wrong password, caps lock
+wrong = "#fb4934"
