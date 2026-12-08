@@ -25,6 +25,7 @@
 {{- end }}
         "network#usb",
         "custom/wireguard",
+        "custom/stay-awake",
         "cpu",
         "memory",
         "disk",
@@ -122,6 +123,15 @@
         "interval": 5,
         "signal": 8,
         "on-click": "~/.local/bin/wg-menu"
+    },
+
+    // Shown only while always on ($mod+i). Click toggles it
+    "custom/stay-awake": {
+        "exec": "~/.local/bin/stay-awake status",
+        "return-type": "json",
+        "interval": 30,
+        "signal": 9,
+        "on-click": "~/.local/bin/stay-awake"
     },
 
     "cpu": {

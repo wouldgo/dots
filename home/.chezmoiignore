@@ -8,4 +8,6 @@
 .local/bin/sway-menu
 .local/bin/wg-menu
 .local/bin/remote-menu
+.local/bin/sway-idle
+.local/bin/stay-awake
 {{ end -}}

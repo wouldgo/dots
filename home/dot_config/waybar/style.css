@@ -54,6 +54,7 @@ tooltip {
 #pulseaudio,
 #network,
 #custom-wireguard,
+#custom-stay-awake,
 #cpu,
 #memory,
 #disk,
@@ -95,6 +96,7 @@ tooltip {
 }
 
 #custom-wireguard.connected,
+#custom-stay-awake.on,
 #custom-media-icon,
 #custom-settings {
     color: @yellow;

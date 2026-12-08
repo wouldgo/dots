@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The only swayidle: it replaces a running one, and does nothing while
+# stay-awake is on, so neither a login nor a reload undoes the toggle.
+# before-sleep locks, so a resume never shows the screen unlocked.
+set -euo pipefail
+
+if systemctl --user is-active --quiet stay-awake; then
+    exit 0
+fi
+
+pkill -x swayidle || true
+exec swayidle -w \
+    timeout 600 'swaylock -f' \
+    timeout 900 'swaymsg "output * power off"' \
+        resume 'swaymsg "output * power on"' \
+    timeout 1200 'systemctl suspend' \
+    before-sleep 'swaylock -f'
