@@ -139,6 +139,7 @@ func (keyboard) handle(l *Locker, m wayland.Message) {
 			l.markAllDirty()
 		}
 	case keyboardEventRepeatInfo:
-		l.repeat.rate, l.repeat.delay = d.NextInt(), d.NextInt()
+		rate, delay := d.NextInt(), d.NextInt()
+		l.repeat.configure(rate, delay)
 	}
 }

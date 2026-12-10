@@ -9,6 +9,7 @@ const (
 )
 
 // keyRepeat is client-side: below version 10 wl_keyboard sends one press.
+// While fire is set, rate is positive and key is held down.
 type keyRepeat struct {
 	rate  int32 // per second, 0 disables
 	delay int32 // milliseconds
@@ -19,6 +20,14 @@ type keyRepeat struct {
 
 func newKeyRepeat() keyRepeat {
 	return keyRepeat{rate: defaultRepeatRate, delay: defaultRepeatDelay, key: 0, timer: nil, fire: nil}
+}
+
+// configure stops a repeat in progress when rate disables repeating.
+func (r *keyRepeat) configure(rate, delay int32) {
+	r.rate, r.delay = rate, delay
+	if rate <= 0 {
+		r.stop()
+	}
 }
 
 func (r *keyRepeat) start(key uint32) {
