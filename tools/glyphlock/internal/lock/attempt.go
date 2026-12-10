@@ -1,6 +1,7 @@
 package lock
 
 import (
+	"log"
 	"time"
 
 	"glyphlock/internal/auth"
@@ -45,9 +46,13 @@ func (a *attempt) reject() {
 func (a *attempt) wrong() bool { return time.Now().Before(a.wrongUntil) }
 
 // verify zeroes password when done; it runs off the main loop because PAM
-// sleeps after a wrong password.
+// sleeps after a wrong password. A failure of PAM itself counts as a wrong
+// password, so the user can try again.
 func verify(service, user string, password []byte, result chan<- bool) {
-	ok := auth.Check(service, user, password)
+	ok, err := auth.Check(service, user, password)
 	clear(password)
+	if err != nil {
+		log.Printf("checking the password: %v", err)
+	}
 	result <- ok
 }

@@ -44,11 +44,15 @@ static int check(const char *service, const char *user, const char *password) {
 */
 import "C"
 
-import "unsafe"
+import (
+	"fmt"
+	"unsafe"
+)
 
-// Check blocks for seconds after a wrong password (PAM's delay).
+// Check blocks for seconds after a wrong password (PAM's delay). A wrong
+// password is false without an error; an error is PAM unable to tell.
 // password is copied into C memory that is zeroed before being freed.
-func Check(service, user string, password []byte) bool {
+func Check(service, user string, password []byte) (bool, error) {
 	cService := C.CString(service)
 	defer C.free(unsafe.Pointer(cService))
 	cUser := C.CString(user)
@@ -61,5 +65,12 @@ func Check(service, user string, password []byte) bool {
 	defer C.free(unsafe.Pointer(cPass))
 	defer clear(pass)
 
-	return C.check(cService, cUser, cPass) == C.PAM_SUCCESS
+	switch r := C.check(cService, cUser, cPass); r {
+	case C.PAM_SUCCESS:
+		return true, nil
+	case C.PAM_AUTH_ERR, C.PAM_MAXTRIES:
+		return false, nil
+	default:
+		return false, fmt.Errorf("pam service %q: %s", service, C.GoString(C.pam_strerror(nil, r)))
+	}
 }

@@ -43,12 +43,16 @@ type Keyboard struct {
 }
 
 // NewKeyboard has no keymap until SetKeymap.
-func NewKeyboard() *Keyboard {
-	return &Keyboard{ctx: C.xkb_context_new(C.XKB_CONTEXT_NO_FLAGS)}
+func NewKeyboard() (*Keyboard, error) {
+	ctx := C.xkb_context_new(C.XKB_CONTEXT_NO_FLAGS)
+	if ctx == nil {
+		return nil, errors.New("xkb: cannot create a context")
+	}
+	return &Keyboard{ctx: ctx}, nil
 }
 
 // SetKeymap takes ownership of fd, the one wl_keyboard.keymap carries; size
-// counts the trailing NUL.
+// counts the trailing NUL. On an error the previous keymap stays in use.
 func (k *Keyboard) SetKeymap(fd int, size int) error {
 	defer closeFD(fd)
 	data, err := syscall.Mmap(fd, 0, size, syscall.PROT_READ, syscall.MAP_PRIVATE)
@@ -63,12 +67,16 @@ func (k *Keyboard) SetKeymap(fd int, size int) error {
 	if km == nil {
 		return errors.New("xkb: cannot compile the keymap")
 	}
+	state := C.xkb_state_new(km)
+	if state == nil {
+		C.xkb_keymap_unref(km)
+		return errors.New("xkb: cannot create the keyboard state")
+	}
 	if k.state != nil {
 		C.xkb_state_unref(k.state)
 		C.xkb_keymap_unref(k.keymap)
 	}
-	k.keymap = km
-	k.state = C.xkb_state_new(km)
+	k.keymap, k.state = km, state
 	return nil
 }
 

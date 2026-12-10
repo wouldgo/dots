@@ -55,11 +55,15 @@ type Locker struct {
 
 // Connect binds the globals; an error means nothing is locked.
 func Connect(c *wayland.Conn, cfg Config) (l *Locker, err error) {
+	kb, err := input.NewKeyboard()
+	if err != nil {
+		return nil, err
+	}
 	l = &Locker{
 		c:       c,
 		objects: map[uint32]object{},
 		outputs: map[uint32]*output{},
-		kb:      input.NewKeyboard(),
+		kb:      kb,
 		repeat:  newKeyRepeat(),
 		motion:  newMotion(cfg.Figure),
 		attempt: newAttempt(),
