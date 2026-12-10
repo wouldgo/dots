@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 )
 
-// Picture size: the wallpapers' 16:9.
+// Width and Height are the size of every picture, the wallpapers' 16:9.
 const (
 	Width  = 2560
 	Height = 1440
@@ -53,8 +53,7 @@ func URL(a Area) string {
 	return wmsEndpoint + "?" + q.Encode()
 }
 
-// Fetch never overwrites path and never leaves a partial file there: the
-// download lands in a temporary file, linked to path only when complete.
+// Fetch never overwrites path and never leaves a partial file there.
 // Only https URLs are accepted.
 func Fetch(ctx context.Context, client *http.Client, rawURL, path string) (err error) {
 	u, err := url.Parse(rawURL)
@@ -64,8 +63,11 @@ func Fetch(ctx context.Context, client *http.Client, rawURL, path string) (err e
 	if u.Scheme != "https" {
 		return fmt.Errorf("refusing %s: https only", u.Scheme)
 	}
-	if _, err := os.Stat(path); err == nil {
+	switch _, err := os.Stat(path); {
+	case err == nil:
 		return fmt.Errorf("%s exists, delete it to fetch again", path)
+	case !errors.Is(err, os.ErrNotExist):
+		return err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -79,22 +81,28 @@ func Fetch(ctx context.Context, client *http.Client, rawURL, path string) (err e
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: %s", u.Host, resp.Status)
 	}
+	return saveNew(path, resp.Body)
+}
 
+// saveNew fails if path exists. The content lands in a temporary file beside
+// path, linked to it only when complete.
+func saveNew(path string, content io.Reader) (err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".fetch-*")
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, removeIfExists(tmp.Name())) }()
-	if _, err := io.Copy(tmp, resp.Body); err != nil {
+	if _, err := io.Copy(tmp, content); err != nil {
 		return errors.Join(err, tmp.Close())
 	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	// Link fails if path appeared meanwhile, where rename would replace it
+	// Link, not Rename: Rename would replace a path that appeared meanwhile
 	return os.Link(tmp.Name(), path)
 }
 
+// removeIfExists counts an absent path as removed.
 func removeIfExists(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

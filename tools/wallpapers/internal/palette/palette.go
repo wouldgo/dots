@@ -30,6 +30,7 @@ const (
 // RGB channels are 0..255 but unclamped: only RGBA clamps.
 type RGB struct{ R, G, B float64 }
 
+// Named fails on a name the palette lacks.
 func Named(name string) (RGB, error) {
 	hex, ok := colors[name]
 	if !ok {
@@ -42,14 +43,20 @@ func Named(name string) (RGB, error) {
 	return RGB{float64((v >> 16) & 0xff), float64((v >> 8) & 0xff), float64(v & 0xff)}, nil
 }
 
+// Scale does not clamp, so weighted sums of colors stay exact.
 func (c RGB) Scale(k float64) RGB { return RGB{c.R * k, c.G * k, c.B * k} }
-func (c RGB) Add(o RGB) RGB       { return RGB{c.R + o.R, c.G + o.G, c.B + o.B} }
+
+// Add does not clamp, as Scale.
+func (c RGB) Add(o RGB) RGB { return RGB{c.R + o.R, c.G + o.G, c.B + o.B} }
 
 // Mix does not clamp t: 0 is c, 1 is o.
 func (c RGB) Mix(o RGB, t float64) RGB { return c.Scale(1 - t).Add(o.Scale(t)) }
 
+// Luma weighs the gamma-encoded channels: perceived brightness, not physical
+// luminance.
 func (c RGB) Luma() float64 { return lumaR*c.R + lumaG*c.G + lumaB*c.B }
 
+// RGBA rounds and clamps each channel; the result is opaque.
 func (c RGB) RGBA() color.RGBA {
 	return color.RGBA{channel(c.R), channel(c.G), channel(c.B), 0xff}
 }

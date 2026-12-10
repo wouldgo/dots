@@ -24,14 +24,14 @@ const (
 	darken  = 0.85 // calmer behind windows
 	// weightEps keeps the division finite where every weight underflows.
 	weightEps = 1e-12
+	// lumaOffset keeps the luminance ratio finite around black.
+	lumaOffset = 1
 )
 
 // lut maps a grid of colors to their gruvbox replacement; lookup
 // interpolates between grid points.
 type lut [lutSize][lutSize][lutSize]palette.RGB
 
-// gruvboxLUT keeps each color's luminance and takes the hue of the palette
-// colors near it; no entry is darker than bg0_h in any channel.
 func gruvboxLUT() (*lut, error) {
 	targets := make([]palette.RGB, len(lutColors))
 	for i, name := range lutColors {
@@ -52,30 +52,32 @@ func gruvboxLUT() (*lut, error) {
 		for g := 0; g < lutSize; g++ {
 			for b := 0; b < lutSize; b++ {
 				src := palette.RGB{R: float64(r) * step, G: float64(g) * step, B: float64(b) * step}
-
-				var sum palette.RGB
-				var weights float64
-				for _, t := range targets {
-					d := (src.R-t.R)*(src.R-t.R) + (src.G-t.G)*(src.G-t.G) + (src.B-t.B)*(src.B-t.B)
-					w := math.Exp(-d / (2 * spread * spread))
-					sum = sum.Add(t.Scale(w))
-					weights += w
-				}
-				out := sum.Scale(1 / (weights + weightEps))
-
-				out = out.Scale((src.Luma() + 1) / (out.Luma() + 1))
-				out = palette.RGB{R: math.Min(out.R, 255), G: math.Min(out.G, 255), B: math.Min(out.B, 255)}
-
-				out = palette.RGB{
-					R: floor.R + out.R*(1-floor.R/255),
-					G: floor.G + out.G*(1-floor.G/255),
-					B: floor.B + out.B*(1-floor.B/255),
-				}
-				table[r][g][b] = out
+				table[r][g][b] = gruvbox(src, targets, floor)
 			}
 		}
 	}
 	return &table, nil
+}
+
+// gruvbox keeps src's luminance and takes the hue of the targets near it; no
+// channel of the result is under floor's or over 255.
+func gruvbox(src palette.RGB, targets []palette.RGB, floor palette.RGB) palette.RGB {
+	var sum palette.RGB
+	var weights float64
+	for _, t := range targets {
+		d := (src.R-t.R)*(src.R-t.R) + (src.G-t.G)*(src.G-t.G) + (src.B-t.B)*(src.B-t.B)
+		w := math.Exp(-d / (2 * spread * spread))
+		sum = sum.Add(t.Scale(w))
+		weights += w
+	}
+	hue := sum.Scale(1 / (weights + weightEps))
+	lit := hue.Scale((src.Luma() + lumaOffset) / (hue.Luma() + lumaOffset))
+	return palette.RGB{R: lift(lit.R, floor.R), G: lift(lit.G, floor.G), B: lift(lit.B, floor.B)}
+}
+
+// lift maps 0..255 to floor..255, cutting v at 255 first.
+func lift(v, floor float64) float64 {
+	return floor + math.Min(v, 255)*(1-floor/255)
 }
 
 // lookup is exact at grid points and trilinear between them.

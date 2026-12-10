@@ -7,6 +7,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -27,35 +28,42 @@ const (
 	jpegQuality  = 90 // a tenth of the PNG size, the same look
 )
 
+const usage = `usage: wallpapers fetch <lat> <lon> <width_km> <out.jpg>
+       wallpapers recolor <in.jpg> <out.jpg|out.png> <strength>`
+
+// errUsage makes main print usage and exit with 2.
+var errUsage = errors.New("wrong usage")
+
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("wallpapers: ")
-	if len(os.Args) < 2 {
-		usage()
-	}
-	var err error
-	switch os.Args[1] {
-	case "fetch":
-		err = fetch(os.Args[2:])
-	case "recolor":
-		err = recolorFile(os.Args[2:])
-	default:
-		usage()
+	err := run(os.Args[1:])
+	if errors.Is(err, errUsage) {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
 	}
 	if err != nil {
 		log.Fatal(err)
 	}
 }
 
-func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wallpapers fetch <lat> <lon> <width_km> <out.jpg>")
-	fmt.Fprintln(os.Stderr, "       wallpapers recolor <in.jpg> <out.jpg|out.png> <strength>")
-	os.Exit(2)
+func run(args []string) error {
+	if len(args) == 0 {
+		return errUsage
+	}
+	switch args[0] {
+	case "fetch":
+		return fetch(args[1:])
+	case "recolor":
+		return recolorFile(args[1:])
+	default:
+		return errUsage
+	}
 }
 
 func fetch(args []string) error {
 	if len(args) != 4 {
-		usage()
+		return errUsage
 	}
 	var nums [3]float64
 	for i, a := range args[:3] {
@@ -73,7 +81,7 @@ func fetch(args []string) error {
 
 func recolorFile(args []string) error {
 	if len(args) != 3 {
-		usage()
+		return errUsage
 	}
 	strength, err := strconv.ParseFloat(args[2], 64)
 	if err != nil || strength < 0 || strength > 1 {
