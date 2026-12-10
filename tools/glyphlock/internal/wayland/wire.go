@@ -21,7 +21,9 @@ const (
 	headerSize = 8
 	// maxFDsPerRead bounds the SCM_RIGHTS buffer; libwayland sends at most 28.
 	maxFDsPerRead = 28
+	fdSize        = 4 // bytes of an fd in SCM_RIGHTS
 	readChunk     = 1 << 16
+	eventQueue    = 256 // events read ahead of the main loop
 )
 
 // Message is one event; FD is -1 unless the event carries one.
@@ -114,7 +116,7 @@ func socketPath(display, runtimeDir string) (string, error) {
 }
 
 func newConn(sock *net.UnixConn) *Conn {
-	events := make(chan Message, 256)
+	events := make(chan Message, eventQueue)
 	errs := make(chan error, 1)
 	fds := newFDRouting()
 	go readLoop(sock, fds, events, errs)
@@ -169,7 +171,7 @@ func (c *Conn) Send(obj uint32, opcode uint16, args ...Arg) {
 func readLoop(sock *net.UnixConn, fds *fdRouting, events chan<- Message, errs chan<- error) {
 	var buf []byte
 	chunk := make([]byte, readChunk)
-	oob := make([]byte, syscall.CmsgSpace(maxFDsPerRead*4))
+	oob := make([]byte, syscall.CmsgSpace(maxFDsPerRead*fdSize))
 	for {
 		n, oobn, _, _, err := sock.ReadMsgUnix(chunk, oob)
 		if err != nil {
@@ -259,10 +261,17 @@ type Arg struct {
 	fd   int
 }
 
-func Uint(v uint32) Arg   { return Arg{kind: argUint, u: v} }
-func Int(v int32) Arg     { return Arg{kind: argUint, u: uint32(v)} }
+// Uint also carries object and new_id arguments.
+func Uint(v uint32) Arg { return Arg{kind: argUint, u: v} }
+
+// Int travels as its two's complement.
+func Int(v int32) Arg { return Arg{kind: argUint, u: uint32(v)} }
+
+// String must not contain NUL, which ends it for the compositor.
 func String(s string) Arg { return Arg{kind: argString, s: s} }
-func FD(fd int) Arg       { return Arg{kind: argFD, fd: fd} }
+
+// FD stays owned by the caller: the compositor receives a duplicate.
+func FD(fd int) Arg { return Arg{kind: argFD, fd: fd} }
 
 // encode lays out one request; fds travel beside the bytes, not in them.
 func encode(obj uint32, opcode uint16, args []Arg) ([]byte, []int) {
@@ -296,10 +305,13 @@ type Decoder struct {
 	short bool
 }
 
+// NewDecoder reads data in place, without changing it.
 func NewDecoder(data []byte) *Decoder { return &Decoder{data: data} }
 
+// Short tells a missing argument from one that is really zero.
 func (d *Decoder) Short() bool { return d.short }
 
+// NextUint also reads object and new_id arguments.
 func (d *Decoder) NextUint() uint32 {
 	if len(d.data) < 4 {
 		d.short = true
@@ -310,8 +322,10 @@ func (d *Decoder) NextUint() uint32 {
 	return v
 }
 
+// NextInt reads a signed argument.
 func (d *Decoder) NextInt() int32 { return int32(d.NextUint()) }
 
+// NextString drops the trailing NUL; a null string reads as "".
 func (d *Decoder) NextString() string {
 	n := int(d.NextUint())
 	padded := (n + 3) &^ 3

@@ -44,7 +44,8 @@ const (
 	readyFD  = 3 // first of exec.Cmd.ExtraFiles
 )
 
-// Preview motion: a few keys, then a fraction of a second of spin.
+// previewKeys typed at once, then previewSteps of spin, so the figure is
+// drawn turned and glowing.
 const (
 	previewKeys  = 3
 	previewSteps = 24
@@ -85,69 +86,83 @@ func main() {
 	log.SetPrefix("glyphlock: ")
 	o := parseFlags()
 
-	if o.version {
+	switch {
+	case o.version:
 		fmt.Println(version)
-		return
-	}
-	if o.list {
+	case o.list:
 		fmt.Println(strings.Join(figure.Names(), "\n"))
-		return
+	default:
+		if err := run(o); err != nil {
+			log.Fatal(err)
+		}
 	}
+}
+
+func run(o options) error {
 	if o.size <= 0 {
-		log.Fatalf("-size must be positive, got %v", o.size)
+		return fmt.Errorf("-size must be positive, got %v", o.size)
 	}
 	path, required, err := configPath(o.configPath)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	theme, err := theme.Load(path, required)
+	colors, err := theme.Load(path, required)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fig, name, err := figure.New(o.figure)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	// loadFont panics on a missing family, by design
+	// LoadFont panics on a missing family, by design
 	font := render.LoadFont(o.family)
 
 	if o.preview != "" {
-		if err := writePreview(o, &theme, fig, font); err != nil {
-			log.Fatal(err)
+		if err := writePreview(o, &colors, fig, font); err != nil {
+			return err
 		}
 		fmt.Printf("%s: %s\n", name, o.preview)
-		return
+		return nil
 	}
 
 	u, err := user.Current()
 	if err != nil {
-		log.Fatalf("current user: %v", err)
+		return fmt.Errorf("current user: %w", err)
 	}
-	if o.daemon && os.Getenv(readyEnv) == "" {
+	// readyEnv is set in the child of -f, which must not detach again
+	child := os.Getenv(readyEnv) != ""
+	if o.daemon && !child {
 		os.Exit(detach())
 	}
-
 	cfg := lock.Config{
 		Font:       font,
 		Size:       o.size,
-		Theme:      &theme,
+		Theme:      &colors,
 		Figure:     fig,
 		PAMService: o.pamService,
 		User:       u.Username,
+		Ready:      nil,
 	}
-	if os.Getenv(readyEnv) != "" {
+	if child {
 		cfg.Ready = os.NewFile(readyFD, "ready")
 	}
+	return lockSession(cfg)
+}
+
+// lockSession returns nil only once the session is unlocked again; an error
+// means it was never locked.
+func lockSession(cfg lock.Config) error {
 	c, err := wayland.Dial()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	l, err := lock.Connect(c, cfg)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	l.Lock()
 	l.Run()
+	return nil
 }
 
 // configPath requires an explicitly given file; the default may be absent.
@@ -159,12 +174,12 @@ func configPath(flagValue string) (string, bool, error) {
 	return path, false, err
 }
 
-func writePreview(o options, theme *theme.Theme, fig figure.Figure, font *sfnt.Font) error {
+func writePreview(o options, colors *theme.Theme, fig figure.Figure, font *sfnt.Font) error {
 	var w, h int
 	if _, err := fmt.Sscanf(o.previewSize, "%dx%d", &w, &h); err != nil || w <= 0 || h <= 0 {
 		return fmt.Errorf("-preview-size must be WxH, got %q", o.previewSize)
 	}
-	img := renderPreview(font, o.size, theme, fig, w, h)
+	img := renderPreview(font, o.size, colors, fig, w, h)
 	f, err := os.Create(o.preview)
 	if err != nil {
 		return err
@@ -176,7 +191,7 @@ func writePreview(o options, theme *theme.Theme, fig figure.Figure, font *sfnt.F
 }
 
 // renderPreview draws one frame the way a lock surface would, without Wayland.
-func renderPreview(font *sfnt.Font, size float64, theme *theme.Theme, fig figure.Figure, w, h int) image.Image {
+func renderPreview(font *sfnt.Font, size float64, colors *theme.Theme, fig figure.Figure, w, h int) image.Image {
 	keys := make([]figure.Event, previewKeys)
 	for i := range keys {
 		keys[i] = figure.Typed
@@ -186,9 +201,9 @@ func renderPreview(font *sfnt.Font, size float64, theme *theme.Theme, fig figure
 		fig.Update(previewStep, nil)
 	}
 	g := render.NewGlyphs(font, size)
-	c := render.NewCanvas(w, h, g.CellW, g.CellH, theme)
+	c := render.NewCanvas(w, h, g.CellW, g.CellH, colors)
 	scene.Draw(c, fig, scene.Status{Typed: previewKeys})
-	frame := render.NewFrame(make([]byte, w*h*4), w, h)
+	frame := render.NewFrame(make([]byte, w*h*render.BytesPerPixel), w, h)
 	frame.Paint(c, g)
 	return frame.RGBA()
 }
@@ -215,7 +230,7 @@ func detach() int {
 		log.Print(err)
 		return 1
 	}
-	// Our copy of the write end must go, or a dead child never reads as EOF
+	// w must close here too, or a dead child never reads as EOF
 	if err := w.Close(); err != nil {
 		log.Print(err)
 		return 1

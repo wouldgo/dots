@@ -96,6 +96,8 @@ type Glyphs struct {
 	fallback rune
 }
 
+// NewGlyphs takes px in buffer pixels, output scale included. It panics on a
+// font it cannot size.
 func NewGlyphs(f *sfnt.Font, px float64) *Glyphs {
 	face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: px, DPI: 72, Hinting: font.HintingFull})
 	if err != nil {

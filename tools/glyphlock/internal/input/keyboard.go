@@ -28,12 +28,21 @@ const (
 	KeyEscape    = 0xff1b
 )
 
+// evdevOffset is what xkb key codes add to the evdev ones Wayland sends.
+const evdevOffset = 8
+
+// maxKeyText bounds the UTF-8 of one key press, NUL included.
+const maxKeyText = 64
+
+// Keyboard methods take evdev codes; Sym, Text, Repeats and Ctrl require
+// Ready.
 type Keyboard struct {
 	ctx    *C.struct_xkb_context
 	keymap *C.struct_xkb_keymap
 	state  *C.struct_xkb_state
 }
 
+// NewKeyboard has no keymap until SetKeymap.
 func NewKeyboard() *Keyboard {
 	return &Keyboard{ctx: C.xkb_context_new(C.XKB_CONTEXT_NO_FLAGS)}
 }
@@ -63,8 +72,11 @@ func (k *Keyboard) SetKeymap(fd int, size int) error {
 	return nil
 }
 
+// Ready is false until the first keymap: keys mean nothing before it.
 func (k *Keyboard) Ready() bool { return k.state != nil }
 
+// UpdateMods takes the masks of wl_keyboard.modifiers; without a keymap they
+// are dropped.
 func (k *Keyboard) UpdateMods(depressed, latched, locked, group uint32) {
 	if k.state == nil {
 		return
@@ -73,16 +85,17 @@ func (k *Keyboard) UpdateMods(depressed, latched, locked, group uint32) {
 		C.xkb_mod_mask_t(locked), 0, 0, C.xkb_layout_index_t(group))
 }
 
-// Sym takes an evdev code as Wayland sends it; xkb codes are 8 higher.
+// Sym depends on the active layout and modifiers.
 func (k *Keyboard) Sym(key uint32) uint32 {
-	return uint32(C.xkb_state_key_get_one_sym(k.state, C.xkb_keycode_t(key+8)))
+	return uint32(C.xkb_state_key_get_one_sym(k.state, C.xkb_keycode_t(key+evdevOffset)))
 }
 
 // Text is nil for keys that type nothing or only a control character; the
 // caller must zero what it gets, it may be part of a password.
 func (k *Keyboard) Text(key uint32) []byte {
-	var buf [64]C.char
-	n := C.xkb_state_key_get_utf8(k.state, C.xkb_keycode_t(key+8), &buf[0], C.size_t(len(buf)))
+	var buf [maxKeyText]C.char
+	defer clear(buf[:])
+	n := C.xkb_state_key_get_utf8(k.state, C.xkb_keycode_t(key+evdevOffset), &buf[0], C.size_t(len(buf)))
 	if n <= 0 || int(n) >= len(buf) {
 		return nil
 	}
@@ -93,12 +106,15 @@ func (k *Keyboard) Text(key uint32) []byte {
 	return b
 }
 
+// Repeats is false for keys the keymap excludes, such as modifiers.
 func (k *Keyboard) Repeats(key uint32) bool {
-	return C.xkb_keymap_key_repeats(k.keymap, C.xkb_keycode_t(key+8)) == 1
+	return C.xkb_keymap_key_repeats(k.keymap, C.xkb_keycode_t(key+evdevOffset)) == 1
 }
 
+// Ctrl counts a latched or locked Ctrl too.
 func (k *Keyboard) Ctrl() bool { return k.modActive(C.mod_ctrl(), C.XKB_STATE_MODS_EFFECTIVE) }
 
+// CapsLock is false without a keymap.
 func (k *Keyboard) CapsLock() bool {
 	return k.state != nil && k.modActive(C.mod_caps(), C.XKB_STATE_MODS_LOCKED)
 }

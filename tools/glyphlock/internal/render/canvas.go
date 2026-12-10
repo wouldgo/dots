@@ -27,6 +27,7 @@ type Canvas struct {
 	cells        []Cell
 }
 
+// NewCanvas leaves out the cells that w and h would cut.
 func NewCanvas(w, h, cellW, cellH int, t *theme.Theme) *Canvas {
 	c := &Canvas{
 		Cols: w / cellW, Rows: h / cellH,
@@ -39,6 +40,7 @@ func NewCanvas(w, h, cellW, cellH int, t *theme.Theme) *Canvas {
 	return c
 }
 
+// Clear also forgets the depth: anything can be drawn again.
 func (c *Canvas) Clear() {
 	for i := range c.cells {
 		c.cells[i] = Cell{Z: math.Inf(-1)}
@@ -58,10 +60,12 @@ func (c *Canvas) Set(col, row int, ch rune, clr color.RGBA, z float64) {
 	*cell = Cell{Ch: ch, Col: clr, Z: z}
 }
 
+// Plot is Set at the cell that contains pixel x, y.
 func (c *Canvas) Plot(x, y float64, ch rune, clr color.RGBA, z float64) {
 	c.Set(int(math.Floor(x/c.CellW)), int(math.Floor(y/c.CellH)), ch, clr, z)
 }
 
+// CellCenter is in pixels.
 func (c *Canvas) CellCenter(col, row int) (x, y float64) {
 	return (float64(col) + 0.5) * c.CellW, (float64(row) + 0.5) * c.CellH
 }
@@ -85,6 +89,9 @@ func (c *Canvas) Text(row int, s string, clr color.RGBA) {
 	}
 }
 
+// BytesPerPixel is that of XRGB8888.
+const BytesPerPixel = 4
+
 // Frame is XRGB8888 little endian (B, G, R, X) as wl_shm wants it. Paint
 // clears only the cells it painted last time, so Pix must not be written by
 // anyone else between paints.
@@ -96,8 +103,9 @@ type Frame struct {
 	fresh  bool  // never painted: the first Paint fills everything
 }
 
+// NewFrame draws into pix, w*h*BytesPerPixel long, without copying it.
 func NewFrame(pix []byte, w, h int) *Frame {
-	return &Frame{Pix: pix, W: w, H: h, Stride: w * 4, fresh: true}
+	return &Frame{Pix: pix, W: w, H: h, Stride: w * BytesPerPixel, fresh: true}
 }
 
 // Paint requires the same cell size on every call; it returns the pixels
@@ -106,15 +114,9 @@ func (f *Frame) Paint(c *Canvas, g *Glyphs) image.Rectangle {
 	bg := c.Theme.Background
 	var damage image.Rectangle
 	if f.fresh {
-		row := make([]byte, f.Stride)
-		for x := 0; x < f.W; x++ {
-			row[x*4], row[x*4+1], row[x*4+2], row[x*4+3] = bg.B, bg.G, bg.R, 255
-		}
-		for y := 0; y < f.H; y++ {
-			copy(f.Pix[y*f.Stride:], row)
-		}
+		damage = f.bounds()
+		f.fill(damage, bg)
 		f.fresh = false
-		damage = image.Rect(0, 0, f.W, f.H)
 	}
 
 	for _, i := range f.drawn {
@@ -136,15 +138,24 @@ func (f *Frame) Paint(c *Canvas, g *Glyphs) image.Rectangle {
 	return damage
 }
 
+func (f *Frame) bounds() image.Rectangle { return image.Rect(0, 0, f.W, f.H) }
+
+// cellRect is cut at the edges of f.
 func (f *Frame) cellRect(c *Canvas, g *Glyphs, i int) image.Rectangle {
 	x, y := (i%c.Cols)*g.CellW, (i/c.Cols)*g.CellH
-	return image.Rect(x, y, x+g.CellW, y+g.CellH).Intersect(image.Rect(0, 0, f.W, f.H))
+	return image.Rect(x, y, x+g.CellW, y+g.CellH).Intersect(f.bounds())
+}
+
+// span is the bytes of row y between the sides of r.
+func (f *Frame) span(r image.Rectangle, y int) []byte {
+	row := y * f.Stride
+	return f.Pix[row+r.Min.X*BytesPerPixel : row+r.Max.X*BytesPerPixel]
 }
 
 func (f *Frame) fill(r image.Rectangle, clr color.RGBA) {
 	for y := r.Min.Y; y < r.Max.Y; y++ {
-		p := f.Pix[y*f.Stride+r.Min.X*4 : y*f.Stride+r.Max.X*4]
-		for x := 0; x < len(p); x += 4 {
+		p := f.span(r, y)
+		for x := 0; x < len(p); x += BytesPerPixel {
 			p[x], p[x+1], p[x+2], p[x+3] = clr.B, clr.G, clr.R, 255
 		}
 	}
@@ -152,10 +163,10 @@ func (f *Frame) fill(r image.Rectangle, clr color.RGBA) {
 
 func (f *Frame) glyph(r image.Rectangle, mask *image.Alpha, fg, bg color.RGBA) {
 	for y := r.Min.Y; y < r.Max.Y; y++ {
-		p := f.Pix[y*f.Stride+r.Min.X*4 : y*f.Stride+r.Max.X*4]
+		p := f.span(r, y)
 		m := mask.Pix[(y-r.Min.Y)*mask.Stride:]
-		for x := 0; x < len(p); x += 4 {
-			a := uint32(m[x/4])
+		for x := 0; x < len(p); x += BytesPerPixel {
+			a := uint32(m[x/BytesPerPixel])
 			p[x] = uint8((uint32(fg.B)*a + uint32(bg.B)*(255-a)) / 255)
 			p[x+1] = uint8((uint32(fg.G)*a + uint32(bg.G)*(255-a)) / 255)
 			p[x+2] = uint8((uint32(fg.R)*a + uint32(bg.R)*(255-a)) / 255)
@@ -167,9 +178,8 @@ func (f *Frame) glyph(r image.Rectangle, mask *image.Alpha, fg, bg color.RGBA) {
 // RGBA copies f into a new image, for PNG output.
 func (f *Frame) RGBA() *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, f.W, f.H))
-	for i := 0; i < f.W*f.H; i++ {
-		img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3] =
-			f.Pix[i*4+2], f.Pix[i*4+1], f.Pix[i*4], 0xff
+	for i := 0; i < len(img.Pix); i += BytesPerPixel {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = f.Pix[i+2], f.Pix[i+1], f.Pix[i], 0xff
 	}
 	return img
 }

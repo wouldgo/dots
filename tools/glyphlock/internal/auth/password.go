@@ -9,8 +9,9 @@ type Password struct {
 	buf []byte
 }
 
-func NewPassword(max int) *Password {
-	return &Password{buf: make([]byte, 0, max)}
+// NewPassword fixes the capacity for good, in bytes.
+func NewPassword(capacity int) *Password {
+	return &Password{buf: make([]byte, 0, capacity)}
 }
 
 // Append refuses text that would not fit, rather than truncating mid-rune.
@@ -33,6 +34,7 @@ func (p *Password) Backspace() bool {
 	return true
 }
 
+// Clear zeroes every byte typed, not only the length.
 func (p *Password) Clear() {
 	clear(p.buf)
 	p.buf = p.buf[:0]
@@ -46,6 +48,8 @@ func (p *Password) Take() []byte {
 	return out
 }
 
+// Empty also holds after Take.
 func (p *Password) Empty() bool { return len(p.buf) == 0 }
 
+// Runes counts what Backspace removes one at a time.
 func (p *Password) Runes() int { return utf8.RuneCount(p.buf) }

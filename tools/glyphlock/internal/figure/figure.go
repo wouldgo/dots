@@ -14,10 +14,11 @@ import (
 // Event is what happened on the lock screen since the last Update.
 type Event int
 
+// Typed and Deleted are one rune each, whatever its bytes.
 const (
 	Typed Event = iota
 	Deleted
-	Cleared // Escape or Ctrl+U
+	Cleared // the whole password, with Escape or Ctrl+U
 	Submitted
 	Wrong
 )
@@ -26,6 +27,7 @@ const (
 // any output, Draw once per output.
 type Figure interface {
 	// Update returns false once at rest: redrawing stops until an event.
+	// events is reused after the call, so it must not be kept.
 	Update(dt float64, events []Event) bool
 	// Draw paints centered at cx, cy, r pixels from center to farthest point.
 	Draw(c *render.Canvas, cx, cy, r float64)
@@ -39,13 +41,14 @@ var registry = map[string]func() Figure{}
 // Register must run from init(): the registry is not safe for concurrent
 // use. A duplicate name panics, as two files claiming one name is a build
 // mistake.
-func Register(name string, make func() Figure) {
+func Register(name string, newFigure func() Figure) {
 	if _, dup := registry[name]; dup || name == Random {
 		panic(fmt.Sprintf("figure %q registered twice or reserved", name))
 	}
-	registry[name] = make
+	registry[name] = newFigure
 }
 
+// Names is sorted, without Random.
 func Names() []string {
 	names := make([]string, 0, len(registry))
 	for n := range registry {
@@ -61,9 +64,9 @@ func New(name string) (Figure, string, error) {
 	if name == Random && len(names) > 0 {
 		name = names[rand.IntN(len(names))]
 	}
-	make, ok := registry[name]
+	newFigure, ok := registry[name]
 	if !ok {
 		return nil, "", fmt.Errorf("unknown figure %q, known: %s %v", name, Random, names)
 	}
-	return make(), name, nil
+	return newFigure(), name, nil
 }

@@ -9,12 +9,12 @@ import (
 	"glyphlock/internal/render"
 )
 
-// Scene layout, as fractions of the screen.
 const (
-	figureCenterY = 0.45
+	figureCenterY = 0.45 // of the height
 	figureRadius  = 0.28 // of the shorter side
-	statusBelow   = 1.3  // status row, in figure radii under the center
-	maxDots       = 24
+	statusBelow   = 1.3  // in figure radii under the center
+	capsLockBelow = 2    // in rows under the status
+	maxDots       = 24   // longer passwords show no more
 )
 
 // Status is what the line under the figure reports.
@@ -43,6 +43,6 @@ func Draw(c *render.Canvas, fig figure.Figure, st Status) {
 		c.Text(row, strings.TrimSpace(strings.Repeat("• ", min(st.Typed, maxDots))), t.Text)
 	}
 	if st.CapsLock {
-		c.Text(row+2, "caps lock", t.Wrong)
+		c.Text(row+capsLockBelow, "caps lock", t.Wrong)
 	}
 }

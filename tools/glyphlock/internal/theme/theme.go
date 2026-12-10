@@ -44,6 +44,7 @@ type fileConfig struct {
 // Default returns a copy: callers may change it freely.
 func Default() Theme { return gruvbox }
 
+// DefaultPath does not check that the file exists.
 func DefaultPath() (string, error) {
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
