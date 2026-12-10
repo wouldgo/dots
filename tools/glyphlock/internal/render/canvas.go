@@ -92,6 +92,12 @@ func (c *Canvas) Text(row int, s string, clr color.RGBA) {
 // BytesPerPixel is that of XRGB8888.
 const BytesPerPixel = 4
 
+// Layer is a Canvas with the glyphs its cells were sized for.
+type Layer struct {
+	Canvas *Canvas
+	Glyphs *Glyphs
+}
+
 // Frame is XRGB8888 little endian (B, G, R, X) as wl_shm wants it. Paint
 // clears only the cells it painted last time, so Pix must not be written by
 // anyone else between paints.
@@ -99,8 +105,8 @@ type Frame struct {
 	Pix    []byte
 	W, H   int
 	Stride int
-	drawn  []int // cell indexes painted by the last Paint
-	fresh  bool  // never painted: the first Paint fills everything
+	drawn  []image.Rectangle // cells painted by the last Paint
+	fresh  bool              // never painted: the first Paint fills everything
 }
 
 // NewFrame draws into pix, w*h*BytesPerPixel long, without copying it.
@@ -108,10 +114,14 @@ func NewFrame(pix []byte, w, h int) *Frame {
 	return &Frame{Pix: pix, W: w, H: h, Stride: w * BytesPerPixel, fresh: true}
 }
 
-// Paint requires the same cell size on every call; it returns the pixels
-// that changed.
+// Paint is PaintLayers with one layer.
 func (f *Frame) Paint(c *Canvas, g *Glyphs) image.Rectangle {
-	bg := c.Theme.Background
+	return f.PaintLayers(c.Theme.Background, Layer{Canvas: c, Glyphs: g})
+}
+
+// PaintLayers returns the pixels that changed. A cell with a glyph hides the
+// layers before it, its background included.
+func (f *Frame) PaintLayers(bg color.RGBA, layers ...Layer) image.Rectangle {
 	var damage image.Rectangle
 	if f.fresh {
 		damage = f.bounds()
@@ -119,21 +129,22 @@ func (f *Frame) Paint(c *Canvas, g *Glyphs) image.Rectangle {
 		f.fresh = false
 	}
 
-	for _, i := range f.drawn {
-		r := f.cellRect(c, g, i)
+	for _, r := range f.drawn {
 		f.fill(r, bg)
 		damage = damage.Union(r)
 	}
 	f.drawn = f.drawn[:0]
 
-	for i, cell := range c.cells {
-		if cell.Ch == 0 {
-			continue
+	for _, l := range layers {
+		for i, cell := range l.Canvas.cells {
+			if cell.Ch == 0 {
+				continue
+			}
+			r := f.cellRect(l.Glyphs, i%l.Canvas.Cols, i/l.Canvas.Cols)
+			f.glyph(r, l.Glyphs.Mask(cell.Ch), cell.Col, bg)
+			f.drawn = append(f.drawn, r)
+			damage = damage.Union(r)
 		}
-		r := f.cellRect(c, g, i)
-		f.glyph(r, g.Mask(cell.Ch), cell.Col, bg)
-		f.drawn = append(f.drawn, i)
-		damage = damage.Union(r)
 	}
 	return damage
 }
@@ -141,8 +152,8 @@ func (f *Frame) Paint(c *Canvas, g *Glyphs) image.Rectangle {
 func (f *Frame) bounds() image.Rectangle { return image.Rect(0, 0, f.W, f.H) }
 
 // cellRect is cut at the edges of f.
-func (f *Frame) cellRect(c *Canvas, g *Glyphs, i int) image.Rectangle {
-	x, y := (i%c.Cols)*g.CellW, (i/c.Cols)*g.CellH
+func (f *Frame) cellRect(g *Glyphs, col, row int) image.Rectangle {
+	x, y := col*g.CellW, row*g.CellH
 	return image.Rect(x, y, x+g.CellW, y+g.CellH).Intersect(f.bounds())
 }
 
@@ -167,6 +178,10 @@ func (f *Frame) glyph(r image.Rectangle, mask *image.Alpha, fg, bg color.RGBA) {
 		m := mask.Pix[(y-r.Min.Y)*mask.Stride:]
 		for x := 0; x < len(p); x += BytesPerPixel {
 			a := uint32(m[x/BytesPerPixel])
+			if a == 0 { // most of a cell, and idle frames are mostly this
+				p[x], p[x+1], p[x+2], p[x+3] = bg.B, bg.G, bg.R, 255
+				continue
+			}
 			p[x] = uint8((uint32(fg.B)*a + uint32(bg.B)*(255-a)) / 255)
 			p[x+1] = uint8((uint32(fg.G)*a + uint32(bg.G)*(255-a)) / 255)
 			p[x+2] = uint8((uint32(fg.R)*a + uint32(bg.R)*(255-a)) / 255)

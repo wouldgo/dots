@@ -200,11 +200,10 @@ func renderPreview(font *sfnt.Font, size float64, colors *theme.Theme, fig figur
 	for range previewSteps {
 		fig.Update(previewStep, nil)
 	}
-	g := render.NewGlyphs(font, size)
-	c := render.NewCanvas(w, h, g.CellW, g.CellH, colors)
-	scene.Draw(c, fig, scene.Status{Typed: previewKeys})
+	screen := scene.NewScreen(w, h, scene.NewGlyphs(font, size), colors)
+	screen.Draw(fig, scene.Status{Typed: previewKeys})
 	frame := render.NewFrame(make([]byte, w*h*render.BytesPerPixel), w, h)
-	frame.Paint(c, g)
+	screen.Paint(frame)
 	return frame.RGBA()
 }
 

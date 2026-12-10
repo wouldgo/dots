@@ -3,7 +3,6 @@ package lock
 import (
 	"image"
 
-	"glyphlock/internal/render"
 	"glyphlock/internal/scene"
 	"glyphlock/internal/wayland"
 )
@@ -19,7 +18,7 @@ type output struct {
 	lockSurface uint32
 	width       int // logical size, from configure
 	height      int
-	canvas      *render.Canvas  // nil until drawn at the current size and scale
+	screen      *scene.Screen   // nil until drawn at the current size and scale
 	lastPaint   image.Rectangle // damage of the last frame
 	dirty       bool
 }
@@ -52,21 +51,21 @@ func (o *output) removeLockSurface(c *wayland.Conn) {
 		o.lockSurface = 0
 	}
 	o.surface.destroy(c)
-	o.canvas = nil
+	o.screen = nil
 }
 
 // resize drops the buffers of another size.
 func (o *output) resize(c *wayland.Conn, w, h int) {
 	if w != o.width || h != o.height {
 		o.width, o.height = w, h
-		o.dropCanvas(c)
+		o.dropScreen(c)
 	}
 	o.dirty = true
 }
 
-func (o *output) dropCanvas(c *wayland.Conn) {
+func (o *output) dropScreen(c *wayland.Conn) {
 	o.surface.freeBuffers(c)
-	o.canvas = nil
+	o.screen = nil
 }
 
 // destroy ends every object of o; o must not be rendered again.
@@ -78,24 +77,23 @@ func (o *output) destroy(c *wayland.Conn) {
 // render draws at most one frame per frame callback, and only into a buffer
 // the compositor has released.
 func (o *output) render(l *Locker) {
-	if o.lockSurface == 0 || o.width == 0 || o.surface.frameCB != 0 || (!o.dirty && !l.motion.moving) {
+	if o.lockSurface == 0 || o.width == 0 || o.surface.frameCB != 0 || (!o.dirty && !l.motion.everyFrame()) {
 		return
 	}
 	if o.surface.scale != o.scale {
-		o.dropCanvas(l.c)
+		o.dropScreen(l.c)
 	}
 	w, h := o.width*int(o.scale), o.height*int(o.scale)
 	buf := o.surface.released(l, w, h)
 	if buf == nil {
 		return // a release event brings us back
 	}
-	g := l.glyphsFor(o.scale)
-	if o.canvas == nil {
-		o.canvas = render.NewCanvas(w, h, g.CellW, g.CellH, l.cfg.Theme)
+	if o.screen == nil {
+		o.screen = scene.NewScreen(w, h, l.glyphsFor(o.scale), l.cfg.Theme)
 	}
 	l.motion.advance()
-	scene.Draw(o.canvas, l.motion.figure, l.status())
-	paint := buf.frame.Paint(o.canvas, g)
+	o.screen.Draw(l.motion.figure, l.status())
+	paint := o.screen.Paint(buf.frame)
 	// The frame on screen is in the other buffer: what it drew goes away too
 	o.surface.commit(l, buf, o.scale, paint.Union(o.lastPaint))
 	o.lastPaint = paint

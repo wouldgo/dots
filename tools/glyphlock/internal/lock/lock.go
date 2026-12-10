@@ -15,7 +15,6 @@ import (
 	"glyphlock/internal/figure"
 	"glyphlock/internal/input"
 
-	"glyphlock/internal/render"
 	"glyphlock/internal/scene"
 	"glyphlock/internal/theme"
 	"glyphlock/internal/wayland"
@@ -48,7 +47,7 @@ type Locker struct {
 	attempt attempt
 
 	cfg    Config
-	glyphs map[int32]*render.Glyphs // by output scale
+	glyphs map[int32]scene.Glyphs // by output scale
 
 	locked bool
 }
@@ -68,7 +67,7 @@ func Connect(c *wayland.Conn, cfg Config) (l *Locker, err error) {
 		motion:  newMotion(cfg.Figure),
 		attempt: newAttempt(),
 		cfg:     cfg,
-		glyphs:  map[int32]*render.Glyphs{},
+		glyphs:  map[int32]scene.Glyphs{},
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -233,10 +232,10 @@ func (l *Locker) Lock() {
 	}
 }
 
-func (l *Locker) glyphsFor(scale int32) *render.Glyphs {
+func (l *Locker) glyphsFor(scale int32) scene.Glyphs {
 	g, ok := l.glyphs[scale]
 	if !ok {
-		g = render.NewGlyphs(l.cfg.Font, l.cfg.Size*float64(scale))
+		g = scene.NewGlyphs(l.cfg.Font, l.cfg.Size*float64(scale))
 		l.glyphs[scale] = g
 	}
 	return g
@@ -271,6 +270,9 @@ func (l *Locker) Run() {
 		case <-l.repeat.fire:
 			l.repeat.next()
 			l.key(l.repeat.key)
+		case <-l.motion.tick:
+			l.motion.tick = nil
+			l.markAllDirty()
 		case <-l.attempt.wrongOver:
 			l.attempt.wrongOver = nil
 			l.markAllDirty()

@@ -13,14 +13,15 @@ import (
 // Speeds are in rad/s, brakes are factors on the spin.
 const (
 	defaultFriction = 1.1 // 1/s: speed falls by e every 1/Friction seconds
-	defaultKick     = 1.4
-	defaultMaxSpin  = 14
+	defaultKick     = 2.1
+	defaultMaxSpin  = 21
 	defaultGlow     = 2 // rows
 
 	deleteBrake = 0.55
 	clearBrake  = 0.15
 	submitKicks = 2
-	wrongKicks  = 6
+	wrongKicks  = 4
+	idleSpin    = 0.35 // until the first event
 	restSpeed   = 0.03
 	pushTilt    = 1.6 // vertical part of a push axis, against jitter up to 0.5
 	pushJitterZ = 0.8
@@ -43,7 +44,8 @@ const (
 // glowRamp goes from the edge inward; past its end the face is clear.
 var glowRamp = []rune{'=', ':', '.'}
 
-// Solid is a Mesh with inertia: keys push it, friction stops it.
+// Solid is a Mesh with inertia: keys push it, friction stops it. Until the
+// first event it turns slowly without friction, and so never rests.
 type Solid struct {
 	Mesh Mesh
 	Rot  geom.Mat3
@@ -53,6 +55,8 @@ type Solid struct {
 	Kick     float64 // added by one key
 	MaxSpin  float64
 	Glow     float64 // rows of shading inside the front faces
+
+	touched bool // an event has arrived
 }
 
 // NewSolid expects points in convex position, as ConvexMesh.
@@ -60,10 +64,12 @@ func NewSolid(points []geom.Vec3) *Solid {
 	return &Solid{
 		Mesh:     ConvexMesh(points),
 		Rot:      geom.RotX(startTiltX).Mul(geom.RotY(startTiltY)),
+		Spin:     geom.Vec3{Y: idleSpin},
 		Friction: defaultFriction,
 		Kick:     defaultKick,
 		MaxSpin:  defaultMaxSpin,
 		Glow:     defaultGlow,
+		touched:  false,
 	}
 }
 
@@ -75,6 +81,7 @@ func (s *Solid) push(speed float64) {
 
 // Update never lets the spin exceed MaxSpin.
 func (s *Solid) Update(dt float64, events []Event) bool {
+	s.touched = s.touched || len(events) > 0
 	for _, e := range events {
 		switch e {
 		case Typed:
@@ -95,6 +102,9 @@ func (s *Solid) Update(dt float64, events []Event) bool {
 	}
 	if l := s.Spin.Len(); l > 0 {
 		s.Rot = geom.AxisAngle(s.Spin.Scale(1/l), l*dt).Mul(s.Rot)
+	}
+	if !s.touched {
+		return true
 	}
 	s.Spin = s.Spin.Scale(math.Exp(-s.Friction * dt))
 	if s.Spin.Len() < restSpeed {

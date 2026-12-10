@@ -19,7 +19,7 @@ which falls back to swaylock while glyphlock is missing.
 |---|---|---|
 | `-figure` | `random` | `cube`, `pyramid`, `d12`, or `random` (a new one at each lock) |
 | `-font` | `JetBrainsMono Nerd Font Mono` | family as `fc-list : family` prints it; missing → panic before locking |
-| `-size` | `16` | font pixels at scale 1 |
+| `-size` | `16` | font pixels at scale 1; the status line is 2.5 times larger |
 | `-config` | `~/.config/glyphlock/glyphlock.toml` | colors |
 | `-pam` | `swaylock` | service in `/etc/pam.d` |
 | `-preview out.png` | | one frame, no lock |
@@ -45,7 +45,7 @@ If a lock ever hangs: switch to a TTY, `pkill glyphlock`, then
 ```
 cmd/glyphlock        flags, preview, -f
 internal/lock        the session lock: Wayland objects, frames, keys → events
-internal/scene       figure + status line on one canvas
+internal/scene       figure + status line, each on its canvas
 internal/figure      Figure contract, registry, Solid (convex mesh + inertia)
   figure/solids      cube, pyramid, d12
 internal/render      character grid, pixel frame, font
@@ -79,18 +79,19 @@ and register it the same way.
 
 - `Update(dt, events)` moves it. `events` are `Typed`, `Deleted`,
   `Cleared`, `Submitted` and `Wrong`. Return `false` when at rest, so frames
-  stop until the next key.
+  stop until the next key. Before the first key frames come at 20 per second.
 - `Draw(canvas, cx, cy, r)` paints with `canvas.Plot` (pixel coordinates)
   or `canvas.Set` (cells). A larger `z` is nearer.
 
 **Motion and look of solids.** `Solid` fields (`Friction`, `Kick`,
 `MaxSpin`, `Glow`) can be set per figure after `NewSolid`. The constants
 in `internal/figure/solid.go` (brakes, camera, lighting, `glowRamp`)
-apply to all solids.
+apply to all solids, as `idleSpin`, the slow turn before the first key.
 
 **Colors.** Edit `glyphlock.toml`: `background`, `edge`, `back_edge`,
 `glow`, `text`, `verifying`, `wrong`. A new color is a field of
 `theme.Theme`, a key in `theme.Load` and a line in the TOML.
 
 **Status line.** `internal/scene` lays out the figure and the text under
-it. `scene.Status` is everything it knows about the lock.
+it. `scene.Status` is everything it knows about the lock, `statusScale` the
+size of the text.
