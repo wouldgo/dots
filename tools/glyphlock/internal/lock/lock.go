@@ -38,8 +38,10 @@ type Locker struct {
 	c       *wayland.Conn
 	objects map[uint32]object
 
-	registry, compositor, shm, seat, keyboard, lockMgr, lock uint32
-	outputs                                                  map[uint32]*output
+	registry, compositor, shm, seat, keyboard, lockMgr uint32
+	layerShell                                         uint32 // 0 where unsupported: no unlock animation
+	lock                                               uint32 // 0 unless locked or locking
+	outputs                                            map[uint32]*output
 
 	kb      *input.Keyboard
 	repeat  keyRepeat
@@ -153,6 +155,8 @@ func (l *Locker) global(name uint32, iface string, version uint32) {
 		}
 	case "ext_session_lock_manager_v1":
 		l.lockMgr = l.bind(name, iface, 1, inert{})
+	case "zwlr_layer_shell_v1":
+		l.layerShell = l.bind(name, iface, 1, inert{})
 	case "wl_output":
 		if version < outputMinVersion {
 			return
@@ -256,6 +260,18 @@ func (l *Locker) status() scene.Status {
 	}
 }
 
+// unlock returns at the end of the animation, long after the session is usable.
+func (l *Locker) unlock() {
+	overlays := l.cover()
+	l.c.Send(l.lock, lockUnlockAndDestroy)
+	l.lock = 0
+	for _, o := range l.outputs {
+		o.removeLockSurface(l.c)
+	}
+	l.roundtrip()
+	l.shatter(overlays)
+}
+
 // Run returns only after a correct password, with the session unlocked.
 func (l *Locker) Run() {
 	for {
@@ -278,8 +294,7 @@ func (l *Locker) Run() {
 			l.markAllDirty()
 		case ok := <-l.attempt.result:
 			if ok {
-				l.c.Send(l.lock, lockUnlockAndDestroy)
-				l.roundtrip()
+				l.unlock()
 				return
 			}
 			l.attempt.reject()

@@ -1,7 +1,8 @@
 package lock
 
-// Opcodes from wayland.xml and ext-session-lock-v1.xml: requests and events
-// are numbered separately, in declaration order.
+// Opcodes from wayland.xml, ext-session-lock-v1.xml and
+// wlr-layer-shell-unstable-v1.xml: requests and events are numbered
+// separately, in declaration order.
 
 const (
 	displaySync        = 0
@@ -20,7 +21,12 @@ const (
 
 const callbackEventDone = 0
 
-const compositorCreateSurface = 0
+const (
+	compositorCreateSurface = 0
+	compositorCreateRegion  = 1
+)
+
+const regionDestroy = 0
 
 const shmCreatePool = 0
 
@@ -28,7 +34,8 @@ const (
 	shmPoolCreateBuffer = 0
 	shmPoolDestroy      = 1
 
-	// shmXRGB8888 is a wl_shm format every compositor must support.
+	// Every compositor must support these two wl_shm formats.
+	shmARGB8888 = 0
 	shmXRGB8888 = 1
 )
 
@@ -41,6 +48,7 @@ const (
 	surfaceDestroy        = 0
 	surfaceAttach         = 1
 	surfaceFrame          = 3
+	surfaceSetInputRegion = 5
 	surfaceCommit         = 6
 	surfaceSetBufferScale = 8
 	surfaceDamageBuffer   = 9
@@ -88,6 +96,24 @@ const (
 	lockSurfaceAckConfigure = 1
 
 	lockSurfaceEventConfigure = 0
+)
+
+const (
+	layerShellGetLayerSurface = 0
+	layerOverlay              = 3 // above fullscreen windows
+)
+
+const (
+	layerSurfaceSetAnchor        = 1
+	layerSurfaceSetExclusiveZone = 2
+	layerSurfaceAckConfigure     = 6
+	layerSurfaceDestroy          = 7
+
+	layerSurfaceEventConfigure = 0
+	layerSurfaceEventClosed    = 1
+
+	anchorAllEdges       = 1 | 2 | 4 | 8
+	ignoreExclusiveZones = -1 // extend under bars
 )
 
 // Versions bound: the oldest that has every request and event used here.

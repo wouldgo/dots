@@ -78,6 +78,11 @@ func (c *Canvas) At(col, row int) Cell {
 	return c.cells[row*c.Cols+col]
 }
 
+// AtPixel is At for the cell that contains pixel x, y.
+func (c *Canvas) AtPixel(x, y float64) Cell {
+	return c.At(int(math.Floor(x/c.CellW)), int(math.Floor(y/c.CellH)))
+}
+
 // Text is drawn over everything; spaces leave the cell beneath visible.
 func (c *Canvas) Text(row int, s string, clr color.RGBA) {
 	col := (c.Cols - utf8.RuneCountInString(s)) / 2
@@ -89,7 +94,7 @@ func (c *Canvas) Text(row int, s string, clr color.RGBA) {
 	}
 }
 
-// BytesPerPixel is that of XRGB8888.
+// BytesPerPixel is that of ARGB8888 and XRGB8888.
 const BytesPerPixel = 4
 
 // Layer is a Canvas with the glyphs its cells were sized for.
@@ -98,9 +103,9 @@ type Layer struct {
 	Glyphs *Glyphs
 }
 
-// Frame is XRGB8888 little endian (B, G, R, X) as wl_shm wants it. Paint
-// clears only the cells it painted last time, so Pix must not be written by
-// anyone else between paints.
+// Frame is ARGB8888 premultiplied, little endian (B, G, R, A), as wl_shm wants
+// it. Paint clears only the cells it painted last time, so Pix must not be
+// written by anyone else between paints.
 type Frame struct {
 	Pix    []byte
 	W, H   int
@@ -124,13 +129,13 @@ func (f *Frame) Paint(c *Canvas, g *Glyphs) image.Rectangle {
 func (f *Frame) PaintLayers(bg color.RGBA, layers ...Layer) image.Rectangle {
 	var damage image.Rectangle
 	if f.fresh {
-		damage = f.bounds()
-		f.fill(damage, bg)
+		damage = f.Bounds()
+		f.Fill(damage, bg)
 		f.fresh = false
 	}
 
 	for _, r := range f.drawn {
-		f.fill(r, bg)
+		f.Fill(r, bg)
 		damage = damage.Union(r)
 	}
 	f.drawn = f.drawn[:0]
@@ -140,8 +145,8 @@ func (f *Frame) PaintLayers(bg color.RGBA, layers ...Layer) image.Rectangle {
 			if cell.Ch == 0 {
 				continue
 			}
-			r := f.cellRect(l.Glyphs, i%l.Canvas.Cols, i/l.Canvas.Cols)
-			f.glyph(r, l.Glyphs.Mask(cell.Ch), cell.Col, bg)
+			r := f.CellRect(l.Glyphs, i%l.Canvas.Cols, i/l.Canvas.Cols)
+			f.Glyph(r, l.Glyphs.Mask(cell.Ch), cell.Col, bg)
 			f.drawn = append(f.drawn, r)
 			damage = damage.Union(r)
 		}
@@ -149,12 +154,13 @@ func (f *Frame) PaintLayers(bg color.RGBA, layers ...Layer) image.Rectangle {
 	return damage
 }
 
-func (f *Frame) bounds() image.Rectangle { return image.Rect(0, 0, f.W, f.H) }
+// Bounds is the whole of f.
+func (f *Frame) Bounds() image.Rectangle { return image.Rect(0, 0, f.W, f.H) }
 
-// cellRect is cut at the edges of f.
-func (f *Frame) cellRect(g *Glyphs, col, row int) image.Rectangle {
+// CellRect is cut at the edges of f.
+func (f *Frame) CellRect(g *Glyphs, col, row int) image.Rectangle {
 	x, y := col*g.CellW, row*g.CellH
-	return image.Rect(x, y, x+g.CellW, y+g.CellH).Intersect(f.bounds())
+	return image.Rect(x, y, x+g.CellW, y+g.CellH).Intersect(f.Bounds())
 }
 
 // span is the bytes of row y between the sides of r.
@@ -163,29 +169,38 @@ func (f *Frame) span(r image.Rectangle, y int) []byte {
 	return f.Pix[row+r.Min.X*BytesPerPixel : row+r.Max.X*BytesPerPixel]
 }
 
-func (f *Frame) fill(r image.Rectangle, clr color.RGBA) {
+// Copy takes the pixels of r from src, which must have the size of f.
+func (f *Frame) Copy(r image.Rectangle, src *Frame) {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		copy(f.span(r, y), src.span(r, y))
+	}
+}
+
+// Fill requires r inside f; the zero color makes it transparent.
+func (f *Frame) Fill(r image.Rectangle, clr color.RGBA) {
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		p := f.span(r, y)
 		for x := 0; x < len(p); x += BytesPerPixel {
-			p[x], p[x+1], p[x+2], p[x+3] = clr.B, clr.G, clr.R, 255
+			p[x], p[x+1], p[x+2], p[x+3] = clr.B, clr.G, clr.R, clr.A
 		}
 	}
 }
 
-func (f *Frame) glyph(r image.Rectangle, mask *image.Alpha, fg, bg color.RGBA) {
+// Glyph replaces r with the glyph over bg, opaque or the zero color.
+func (f *Frame) Glyph(r image.Rectangle, mask *image.Alpha, fg, bg color.RGBA) {
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		p := f.span(r, y)
 		m := mask.Pix[(y-r.Min.Y)*mask.Stride:]
 		for x := 0; x < len(p); x += BytesPerPixel {
 			a := uint32(m[x/BytesPerPixel])
 			if a == 0 { // most of a cell, and idle frames are mostly this
-				p[x], p[x+1], p[x+2], p[x+3] = bg.B, bg.G, bg.R, 255
+				p[x], p[x+1], p[x+2], p[x+3] = bg.B, bg.G, bg.R, bg.A
 				continue
 			}
 			p[x] = uint8((uint32(fg.B)*a + uint32(bg.B)*(255-a)) / 255)
 			p[x+1] = uint8((uint32(fg.G)*a + uint32(bg.G)*(255-a)) / 255)
 			p[x+2] = uint8((uint32(fg.R)*a + uint32(bg.R)*(255-a)) / 255)
-			p[x+3] = 255
+			p[x+3] = uint8((uint32(fg.A)*a + uint32(bg.A)*(255-a)) / 255)
 		}
 	}
 }

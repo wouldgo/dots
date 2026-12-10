@@ -1,8 +1,9 @@
 # glyphlock
 
 Wayland lock screen: a solid drawn in characters that spins with inertia
-while you type the password. It needs a compositor with `ext-session-lock-v1`
-(sway, Hyprland, niri, river).
+while you type the password, and shatters over the desktop on the right one.
+It needs a compositor with `ext-session-lock-v1` (sway, Hyprland, niri,
+river); without `wlr-layer-shell` it unlocks with no animation.
 
 ## Use
 
@@ -44,7 +45,9 @@ If a lock ever hangs: switch to a TTY, `pkill glyphlock`, then
 
 ```
 cmd/glyphlock        flags, preview, -f
-internal/lock        the session lock: Wayland objects, frames, keys → events
+internal/lock        the session lock: Wayland objects, frames, keys → events,
+                     and the overlay the unlock animation runs on
+internal/shatter     the unlock animation: cells break off in a wave
 internal/scene       figure + status line, each on its canvas
 internal/figure      Figure contract, registry, Solid (convex mesh + inertia)
   figure/solids      cube, pyramid, d12
@@ -87,6 +90,10 @@ and register it the same way.
 `MaxSpin`, `Glow`) can be set per figure after `NewSolid`. The constants
 in `internal/figure/solid.go` (brakes, camera, lighting, `glowRamp`)
 apply to all solids, as `idleSpin`, the slow turn before the first key.
+
+**Unlock animation.** The constants in `internal/shatter/shatter.go`: speed
+of the wave, debris, gravity, and `debrisRamp`, the characters pieces wear
+down to.
 
 **Colors.** Edit `glyphlock.toml`: `background`, `edge`, `back_edge`,
 `glow`, `text`, `verifying`, `wrong`. A new color is a field of
